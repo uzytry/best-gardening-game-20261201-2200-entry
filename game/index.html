@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunpatch Garden — a cozy gardening game</title>
+<style>
+  :root{
+    --ink:#3d2c1e; --ink-soft:#6b5138; --paper:#fff7e8; --paper2:#ffefd2;
+    --wood:#8a5a33; --wood-dark:#6e4423; --leaf:#5da24a; --leaf-dark:#3f7d31;
+    --sun:#f2b544; --sky:#aee3f5; --danger:#c8503c; --shadow:0 4px 14px rgba(61,44,30,.25);
+    --radius:14px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%; overflow:hidden; background:#2e4a2a; font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif; color:var(--ink);}
+  #stage{position:absolute; left:50%; top:50%; width:1280px; height:720px; transform-origin:center center; background:linear-gradient(#bfe9f7,#e8f7d9);}
+  canvas#garden{position:absolute; left:96px; top:64px; width:924px; height:600px; border-radius:18px; box-shadow:var(--shadow); background:#9ed07a;}
+  .panel{background:linear-gradient(180deg,var(--paper),var(--paper2)); border:3px solid var(--wood); border-radius:var(--radius); box-shadow:var(--shadow);}
+  /* ---------- top bar ---------- */
+  #topbar{position:absolute; left:8px; right:8px; top:6px; height:52px; display:flex; align-items:center; gap:10px; padding:0 10px;}
+  #logo{font-family:Georgia,"Times New Roman",serif; font-size:21px; font-weight:bold; color:var(--wood-dark); white-space:nowrap;}
+  #logo .sun{color:var(--sun);}
+  .chip{display:flex; align-items:center; gap:5px; background:#fffdf6; border:2px solid #e3c99a; border-radius:999px; padding:3px 9px; font-size:13px; font-weight:bold; white-space:nowrap;}
+  .chip small{font-weight:normal; color:var(--ink-soft); font-size:10.5px;}
+  #calDots{display:flex; gap:2px; margin-left:1px;}
+  #calDots i{width:8px; height:8px; border-radius:50%; background:#e8dcc0; border:1px solid #cdb287; display:block;}
+  #calDots i.done{background:var(--leaf);}
+  #calDots i.today{background:var(--sun); box-shadow:0 0 0 2px #ffe9b8;}
+  #energyPips{display:flex; gap:1.5px;}
+  #energyPips i{width:5px; height:12px; border-radius:2px; background:#ffe9a8; border:1px solid #d9a83c; display:block;}
+  #energyPips i.spent{background:#e5ddc8; border-color:#c9bd9c;}
+  .spacer{flex:1;}
+  button{font-family:inherit; cursor:pointer; border:2px solid var(--wood-dark); border-radius:10px; background:linear-gradient(180deg,#ffd98a,#f2b544); color:#5a3a12; font-weight:bold; padding:7px 14px; font-size:14px; box-shadow:0 2px 0 var(--wood-dark);}
+  button:hover{filter:brightness(1.06);}
+  button:active{transform:translateY(2px); box-shadow:none;}
+  button:disabled{opacity:.45; cursor:default; transform:none;}
+  button.green{background:linear-gradient(180deg,#9ed07a,#5da24a); color:#173d0e; border-color:var(--leaf-dark); box-shadow:0 2px 0 var(--leaf-dark);}
+  button.plain{background:#fffdf6; color:var(--ink); border-color:#cdb287; box-shadow:0 2px 0 #cdb287;}
+  button.icon{width:38px; height:38px; padding:0; font-size:17px; line-height:1;}
+  /* ---------- toolbar ---------- */
+  #toolbar{position:absolute; left:8px; top:64px; width:80px; height:600px; padding:8px 6px; display:flex; flex-direction:column; gap:7px;}
+  .tool{position:relative; border:3px solid #d9bd8a; background:#fffdf6; border-radius:12px; padding:5px 2px 4px; text-align:center; cursor:pointer; user-select:none;}
+  .tool:hover{border-color:var(--sun);}
+  .tool.sel{border-color:var(--leaf-dark); background:#eaf6dc; box-shadow:0 0 0 2px #bfe3a8;}
+  .tool .ic{font-size:24px; line-height:1.1; display:block;}
+  .tool .nm{font-size:10.5px; font-weight:bold; color:var(--ink-soft); display:block;}
+  .tool .key{position:absolute; top:2px; left:4px; font-size:9px; background:#efe3c8; border-radius:4px; padding:0 3px; color:var(--ink-soft);}
+  #seedCard{margin-top:auto; background:#fffdf6; border:2px dashed #cdb287; border-radius:10px; padding:6px; font-size:11px; text-align:center; min-height:86px;}
+  #seedCard b{font-size:12.5px; display:block;}
+  #seedCard .tag{display:inline-block; margin-top:3px; background:#eaf6dc; border-radius:6px; padding:1px 5px; font-size:10px;}
+  /* ---------- right panel ---------- */
+  #side{position:absolute; right:8px; top:64px; width:244px; height:600px; padding:8px 10px; display:flex; flex-direction:column; gap:5px;}
+  #side h3{font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--wood-dark); border-bottom:2px solid #e8d5ae; padding-bottom:2px; display:flex; justify-content:space-between; align-items:center;}
+  .invRow{display:flex; align-items:center; gap:5px; font-size:12.5px; padding:1.5px 4px; border-radius:8px; cursor:pointer; line-height:1.25;}
+  .invRow:hover{background:#fff3d9;}
+  .invRow.sel{background:#eaf6dc; outline:2px solid var(--leaf);}
+  .invRow .cnt{margin-left:auto; font-weight:bold; background:#efe3c8; border-radius:8px; padding:0 7px; font-size:12px;}
+  .invRow .price{color:var(--ink-soft); font-size:11px;}
+  .empty{font-size:12px; color:var(--ink-soft); font-style:italic; padding:2px 4px;}
+  .order{background:#fffdf6; border:2px solid #e3c99a; border-radius:10px; padding:4px 7px; font-size:11.5px; line-height:1.3;}
+  .order .who{font-weight:bold; font-size:11.5px;}
+  .order .pay{color:var(--leaf-dark); font-weight:bold;}
+  .order button{padding:3px 9px; font-size:12px; float:right;}
+  #goalBar{height:12px; background:#efe3c8; border-radius:6px; overflow:hidden; border:1px solid #d9bd8a;}
+  #goalFill{height:100%; background:linear-gradient(90deg,#9ed07a,#5da24a); width:0%; transition:width .5s;}
+  #levelLine{font-size:11.5px;}
+  #sellAll{width:100%;}
+  /* ---------- bottom hint ---------- */
+  #hintbar{position:absolute; left:96px; top:668px; width:924px; height:44px; display:flex; align-items:center; gap:12px; padding:0 14px; font-size:13.5px;}
+  #hintbar b{color:var(--wood-dark);}
+  #tileInfo{margin-left:auto; color:var(--ink-soft); font-size:12.5px; text-align:right;}
+  /* ---------- modals ---------- */
+  .veil{position:absolute; inset:0; background:rgba(46,32,18,.45); display:none; align-items:center; justify-content:center; z-index:40;}
+  .veil.open{display:flex;}
+  .modal{width:760px; max-height:652px; overflow:auto; padding:14px 18px;}
+  .modal h2{font-family:Georgia,serif; color:var(--wood-dark); margin-bottom:2px;}
+  .modal .sub{color:var(--ink-soft); font-size:12.5px; margin-bottom:8px;}
+  .shopGrid{display:grid; grid-template-columns:repeat(4,1fr); gap:9px;}
+  .seedItem{background:#fffdf6; border:2px solid #e3c99a; border-radius:12px; padding:7px; text-align:center; font-size:11.5px;}
+  .seedItem .ic{font-size:26px;}
+  .seedItem b{display:block; font-size:13.5px; margin:2px 0;}
+  .seedItem .meta{color:var(--ink-soft); line-height:1.45;}
+  .seedItem button{margin-top:6px; padding:4px 12px; font-size:12.5px;}
+  .upRow{display:flex; align-items:center; gap:10px; background:#fffdf6; border:2px solid #e3c99a; border-radius:12px; padding:8px 12px; margin-top:8px; font-size:13px;}
+  .upRow .ic{font-size:24px;}
+  .upRow button{margin-left:auto;}
+  .closeX{float:right;}
+  .howto{font-size:14px; line-height:1.55;}
+  .howto li{margin:5px 0 5px 20px;}
+  #summaryBody{font-size:14.5px; line-height:1.6;}
+  #summaryBody .row{display:flex; justify-content:space-between; border-bottom:1px dashed #e3c99a; padding:3px 0;}
+  /* ---------- title screen ---------- */
+  #title{position:absolute; inset:0; z-index:50; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:linear-gradient(180deg,rgba(174,227,245,.25),rgba(46,74,42,.35));}
+  #title h1{font-family:Georgia,serif; font-size:64px; color:#fff7e8; text-shadow:0 3px 0 var(--wood-dark),0 8px 24px rgba(0,0,0,.35); letter-spacing:.02em;}
+  #title p{color:#fff7e8; font-size:17px; text-shadow:0 2px 6px rgba(0,0,0,.4); max-width:620px; text-align:center;}
+  #title .btns{display:flex; gap:12px;}
+  #title button{font-size:18px; padding:12px 30px; border-radius:14px;}
+  #toast{position:absolute; left:50%; top:74px; transform:translateX(-50%); background:#3d2c1e; color:#fff7e8; padding:8px 18px; border-radius:999px; font-size:14px; font-weight:bold; opacity:0; transition:opacity .3s; z-index:60; pointer-events:none;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="topbar" class="panel">
+    <div id="logo">☀ Sunpatch <span class="sun">Garden</span></div>
+    <div class="chip" id="calChip">🌱 <span id="calText">Spring · Day 1</span><span id="calDots"></span></div>
+    <div class="chip" id="wxChip">☀️ <span id="wxText">Sunny</span><small id="wxNext">tomorrow: Sunny</small></div>
+    <div class="chip">🪙 <span id="coinText">0</span></div>
+    <div class="chip">⚡ <span id="energyPips"></span></div>
+    <div class="spacer"></div>
+    <button id="shopBtn">🛒 Shop</button>
+    <button id="soundBtn" class="icon plain" title="Sound on/off">🔊</button>
+    <button id="helpBtn" class="icon plain" title="How to play">?</button>
+    <button id="endDayBtn" class="green">🌙 End Day</button>
+  </div>
+
+  <div id="toolbar" class="panel"></div>
+  <canvas id="garden" width="924" height="600" aria-label="Sunpatch Garden: tend the beds, plant seeds, water crops and harvest"></canvas>
+
+  <div id="side" class="panel">
+    <div>
+      <h3>🌰 Seeds <small id="seedHint">click to select</small></h3>
+      <div id="seedInv"></div>
+    </div>
+    <div>
+      <h3>🧺 Harvest Basket</h3>
+      <div id="harvestInv"></div>
+      <button id="sellAll" class="green" style="margin-top:6px">Sell basket</button>
+    </div>
+    <div>
+      <h3>📋 Orders</h3>
+      <div id="orders"></div>
+    </div>
+    <div style="margin-top:auto">
+      <h3>🏆 <span id="goalTitle">Season Goal</span></h3>
+      <div id="goalText" style="font-size:12.5px; margin:4px 0;">—</div>
+      <div id="goalBar"><div id="goalFill"></div></div>
+      <div id="levelLine" style="margin-top:6px;">🌿 Garden Level <b id="levelText">1</b> · lifetime <span id="lifeText">0</span> 🪙</div>
+    </div>
+  </div>
+
+  <div id="hintbar" class="panel">
+    <span id="hintText">Pick a tool, then click a bed.</span>
+    <span id="tileInfo"></span>
+  </div>
+
+  <div class="veil" id="shopVeil">
+    <div class="modal panel">
+      <button class="closeX plain" data-close="shopVeil">✕</button>
+      <h2>🛒 Seed &amp; Supply Shop</h2>
+      <div class="sub">Prices drift with the market each day. Crops grow fastest in their favourite season — plant with the calendar, not against it. You have <b id="shopCoins">0</b> 🪙.</div>
+      <div class="shopGrid" id="shopGrid"></div>
+      <h2 style="margin-top:16px">🔧 Upgrades</h2>
+      <div id="upgrades"></div>
+    </div>
+  </div>
+
+  <div class="veil" id="helpVeil">
+    <div class="modal panel">
+      <button class="closeX plain" data-close="helpVeil">✕</button>
+      <h2>🌻 How to play Sunpatch Garden</h2>
+      <div class="howto">
+        <p>Grow a little garden into a thriving farm across the turning year. Each season lasts 7 days, and the calendar never stops.</p>
+        <ul>
+          <li><b>Till</b> a bed with the hoe, <b>plant</b> a seed, then <b>water</b> it. Crops only grow overnight, and only if their soil stayed moist.</li>
+          <li>Soil remembers: moisture, fertilizer and tired soil carry between days. Planting the same crop in the same bed again and again tires the soil — rotate your crops.</li>
+          <li>Every crop has a favourite season. In season it grows faster and sells for more; out of season it sulks. In winter, only the greenhouse grows.</li>
+          <li>Watch the forecast. Rain waters everything for free; droughts dry beds out fast; storms can batter tall crops. Aphids sometimes move in — squish them before they spread.</li>
+          <li>Harvest ripe crops into your basket, sell them, and fill <b>orders</b> for bonus coins. Spend coins on new beds, a copper can, sprinklers and the greenhouse.</li>
+          <li>Each day you have limited <b>energy</b>. When it runs out, end the day and see what the night brings.</li>
+          <li>Controls: click a bed to use the selected tool · keys <b>1–6</b> pick tools · <b>arrow keys / WASD</b> move the cursor · <b>Space</b> uses the tool · <b>E</b> ends the day · <b>B</b> opens the shop.</li>
+        </ul>
+        <p>Reach <b>Garden Level 10</b> to become a Master Gardener. Your garden saves itself as you play.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="veil" id="summaryVeil">
+    <div class="modal panel" style="width:520px">
+      <h2 id="summaryTitle">🌙 Night falls…</h2>
+      <div id="summaryBody"></div>
+      <button class="green" data-close="summaryVeil" style="margin-top:14px; width:100%">Start the new day ☀️</button>
+    </div>
+  </div>
+
+  <div id="title">
+    <h1>☀ Sunpatch Garden</h1>
+    <p>Till the beds, chase the seasons, and turn a pocketful of seeds into a garden worth boasting about.</p>
+    <div class="btns">
+      <button id="playBtn" class="green">🌱 Start Gardening</button>
+      <button id="continueBtn" class="plain" style="display:none">↩ Continue Garden</button>
+      <button id="titleHelpBtn" class="plain">How to Play</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
